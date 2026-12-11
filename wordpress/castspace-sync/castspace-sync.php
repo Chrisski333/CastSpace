@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       CastSpace Sync for WordPress
  * Description:       Synchronises podcast subscriptions, playback positions, saved episodes, "Up next" and playlists between the devices of each user (CastSpace). End-to-end encrypted: WordPress only stores data it cannot read.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 5.6
  * Requires PHP:      7.4
  * Author:            CastSpace
@@ -24,7 +24,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'CASTSPACE_SYNC_VERSION', '1.0.0' );
+define( 'CASTSPACE_SYNC_VERSION', '1.0.1' );
 define( 'CASTSPACE_SYNC_FILE', __FILE__ );
 define( 'CASTSPACE_SYNC_DIR', plugin_dir_path( __FILE__ ) );
 

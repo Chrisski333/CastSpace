@@ -3,7 +3,7 @@ Tags: podcast, sync, synchronisation, castspace, encryption
 Requires at least: 5.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 
 Your own WordPress website as the sync server of the podcast app CastSpace - end-to-end encrypted, one synchronisation per user.
@@ -32,6 +32,9 @@ CastSpace Sync keeps CastSpace the same on all devices of a user: subscriptions,
    registration code the app shows on the page in WordPress.
 
 == Changelog ==
+
+= 1.0.1 =
+* The page "Synchronisation" shows the app icon of CastSpace in its heading.
 
 = 1.0.0 =
 * First version.

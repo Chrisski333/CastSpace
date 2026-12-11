@@ -1,4 +1,7 @@
 /* CastSpace Sync - page "Synchronisation" */
+/* Heading with the app icon */
+.castspace-sync .cs-title { display: flex; align-items: center; gap: 10px; }
+.castspace-sync .cs-logo { width: 36px; height: 36px; flex: none; }
 .castspace-sync .cs-intro { max-width: 760px; font-size: 14px; }
 .castspace-sync h3 { margin-top: 2em; }
 .castspace-sync .description { max-width: 760px; }

@@ -179,7 +179,8 @@ function castspace_sync_page() {
 	);
 	$msg = isset( $_GET['cs_msg'] ) ? sanitize_key( $_GET['cs_msg'] ) : '';
 	$err = isset( $_GET['cs_err'] ) ? sanitize_key( $_GET['cs_err'] ) : '';
-	echo '<div class="wrap castspace-sync"><h1>' . esc_html__( 'Synchronisation', 'castspace-sync' ) . '</h1>';
+	// Heading with the app icon of CastSpace (assets/icon.svg); the picture is decorative, the heading names the page
+	echo '<div class="wrap castspace-sync"><h1 class="cs-title"><img class="cs-logo" src="' . esc_url( plugins_url( 'assets/icon.svg', CASTSPACE_SYNC_FILE ) ) . '" alt="" width="36" height="36"> ' . esc_html__( 'Synchronisation', 'castspace-sync' ) . '</h1>';
 	if ( isset( $msgs[ $msg ] ) ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $msgs[ $msg ] ) . '</p></div>';
 	}
