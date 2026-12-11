@@ -1,0 +1,23 @@
+# Dependencies (restored with `npm install`)
+node_modules/
+
+# Build output of electron-builder and copied installers (attach them to a GitHub release instead of committing them)
+dist/
+release/
+
+# Local test data (CASTSPACE_DATA) and logs
+*.log
+npm-debug.log*
+
+# System and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Local Claude Code settings
+.claude/settings.local.json
+
+# Key of the Podcast Index directory, written by the build from the repository secrets (see .github/workflows/build.yml)
+src/pikey.json

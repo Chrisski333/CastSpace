@@ -1,0 +1,113 @@
+{
+  "name": "castspace",
+  "version": "2.3.0",
+  "description": "CastSpace - subscribe to, download and listen to podcasts (audio and video)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac --universal",
+    "dist:linux": "electron-builder --linux",
+    "icon": "electron tools/make-icon.js"
+  },
+  "license": "MIT",
+  "author": "CastSpace",
+  "type": "commonjs",
+  "dependencies": {
+    "fast-xml-parser": "^5.12.1"
+  },
+  "productName": "CastSpace",
+  "desktopName": "castspace.desktop",
+  "build": {
+    "appId": "app.castspace.desktop",
+    "productName": "CastSpace",
+    "files": [
+      "src/**",
+      "renderer/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.entertainment",
+      "darkModeSupport": true,
+      "icon": "build/icon-mac.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb",
+        "pacman",
+        "rpm"
+      ],
+      "category": "AudioVideo;Audio;Player",
+      "maintainer": "CastSpace",
+      "syncDesktopName": true,
+      "desktop": {
+        "entry": {
+          "Keywords": "podcast;podcasts;rss;feed;audio;video;"
+        }
+      },
+      "icon": "build/icon.png"
+    },
+    "rpm": {
+      "artifactName": "${name}-${version}-1.x86_64.rpm",
+      "depends": [
+        "libgtk-3.so.0()(64bit)",
+        "libnss3.so()(64bit)",
+        "libasound.so.2()(64bit)",
+        "libXss.so.1()(64bit)",
+        "libXtst.so.6()(64bit)",
+        "libatspi.so.0()(64bit)",
+        "libdrm.so.2()(64bit)",
+        "libgbm.so.1()(64bit)",
+        "libnotify.so.4()(64bit)",
+        "xdg-utils"
+      ]
+    },
+    "pacman": {
+      "artifactName": "${name}-${version}-1-x86_64.pkg.tar.xz",
+      "depends": [
+        "gtk3",
+        "nss",
+        "alsa-lib",
+        "libxss",
+        "libxtst",
+        "at-spi2-core",
+        "libdrm",
+        "mesa",
+        "libnotify",
+        "xdg-utils"
+      ],
+      "fpm": [
+        "--description",
+        "CastSpace - subscribe to, download and listen to podcasts (audio and video)"
+      ]
+    }
+  },
+  "devDependencies": {
+    "electron-builder": "^26.18.0",
+    "electron": "^45.5.0"
+  },
+  "overrides": {
+    "minimatch@>=7.0.0 <11.0.1": "^11.0.9"
+  },
+  "allowScripts": {
+    "electron-winstaller": true
+  }
+}

@@ -1,0 +1,137 @@
+# Builds the installable packages of CastSpace on GitHub's own machines, so that each platform is built on its own system:
+#   macOS   -> .dmg + .zip as one universal app that runs natively on Apple silicon and on Intel (an Intel-only package would run
+#              translated by Rosetta on a Mac with Apple silicon and start much more slowly)
+#   Windows -> NSIS installer + portable .exe
+#   Linux   -> AppImage + .deb (Debian/Ubuntu) + .rpm (Fedora, openSUSE) + .pkg.tar.xz (Arch, e.g. CachyOS)
+# Started by hand (Actions tab -> "Build" -> "Run workflow", once this file is on the default branch), by pushing a tag such as v1.5.1,
+# or by a push to main or a development branch (main-*) whose commit message contains "[build]" (other pushes skip the build right away).
+# The packages are published as a GitHub release named after the version in package.json (e.g. v1.6.2); building the same version
+# again replaces its files. Releases do not count towards the storage for Actions artifacts. They are not signed (no certificates).
+# Clean-up (job 'cleanup'): the newest release is kept; older ones are deleted once a newer release has existed for 7 days, and at most
+# 10 releases are kept - beyond that the oldest are deleted right away. The same clean-up also runs daily - GitHub runs such schedules
+# only for workflows on the default branch.
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+    branches: ['main', 'main-*']
+  schedule:
+    - cron: '17 3 * * *'   # daily clean-up only (see the job 'cleanup')
+
+jobs:
+  # Creates the release of the version in package.json (if it does not exist yet), so that the three builds can upload into it, and
+  # uploads the WordPress plugin (castspace-sync.zip)
+  prepare:
+    # Branch pushes only build when asked for with "[build]" in the commit message; the daily schedule only cleans up
+    if: github.event_name != 'schedule' && (github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[build]'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG exists - its files will be replaced"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "CastSpace ${TAG#v}" \
+              --notes "CastSpace ${TAG#v} – built from commit ${GITHUB_SHA::7}. Not signed: on macOS open the app the first time with right click → Open; Windows SmartScreen may warn."
+          fi
+          # The WordPress plugin 'CastSpace Sync for WordPress' (folder wordpress/castspace-sync) as a zip to install in WordPress
+          # (Plugins → Add New → Upload Plugin); the zip holds the folder castspace-sync, as WordPress expects
+          (cd wordpress && zip -qr ../castspace-sync.zip castspace-sync)
+          gh release upload "$TAG" castspace-sync.zip --clobber
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --mac --universal
+          - os: windows-latest
+            args: --win
+          - os: ubuntu-latest
+            args: --linux
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      # Node.js 26 (current LTS) builds the app. The actions themselves (v7) run on GitHub's own Node.js 24 runtime, which they declare;
+      # older versions (v4) targeted the deprecated Node.js 20.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # The Arch package (pacman) is built with bsdtar, the .rpm with rpmbuild - the Ubuntu machines have neither
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libarchive-tools rpm
+      # Key of the Podcast Index directory (repository secrets PODCASTINDEX_API_KEY / PODCASTINDEX_API_SECRET - or repository variables of the same
+      # names) -> src/pikey.json, read by src/podcastindex.js; without them the program is built without Podcast Index (only Apple)
+      - shell: bash
+        env:
+          PI_KEY: ${{ secrets.PODCASTINDEX_API_KEY || vars.PODCASTINDEX_API_KEY }}
+          PI_SECRET: ${{ secrets.PODCASTINDEX_API_SECRET || vars.PODCASTINDEX_API_SECRET }}
+        run: |
+          if [ -n "$PI_KEY" ] && [ -n "$PI_SECRET" ]; then
+            node -e "require('fs').writeFileSync('src/pikey.json', JSON.stringify({ key: process.env.PI_KEY, secret: process.env.PI_SECRET }))"
+            echo "Podcast Index key written"
+          else
+            echo "::warning::No Podcast Index key (secrets PODCASTINDEX_API_KEY / PODCASTINDEX_API_SECRET) - built without Podcast Index"
+          fi
+      # --publish never: electron-builder only builds; the next step uploads. Without a certificate the macOS build stays unsigned.
+      - run: npx electron-builder ${{ matrix.args }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # Upload the packages into the release (--clobber replaces files of the same name when a version is built again)
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          shopt -s nullglob
+          files=(dist/*.dmg dist/*.zip dist/*.exe dist/*.AppImage dist/*.deb dist/*.rpm dist/*.pkg.tar.xz)
+          if [ ${#files[@]} -eq 0 ]; then echo "no packages found"; exit 1; fi
+          gh release upload "$TAG" "${files[@]}" --clobber
+
+  # Deletes older releases (7 days after a newer one appeared; at most 10 are kept).
+  # Runs after a build only if all three platforms succeeded (a failed build leaves the previous releases alone), and on the daily schedule.
+  cleanup:
+    needs: build
+    if: always() && (github.event_name == 'schedule' || needs.build.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const KEEP = 7 * 864e5, MAX_RELEASES = 10;
+            // Releases of this workflow (tags vX.Y.Z), newest first by creation time
+            const list = (await github.paginate(github.rest.repos.listReleases, { owner, repo, per_page: 100 }))
+              .filter((r) => /^v\d+\.\d+\.\d+$/.test(r.tag_name)).map((r) => ({ id: r.id, tag: r.tag_name, at: Date.parse(r.created_at) }))
+              .sort((x, y) => y.at - x.at);
+            if (list.length) core.info(`newest release: ${list[0].tag} (kept)`);
+            // An older release has been replaced since the next newer one appeared; 7 days after that it is deleted (with its tag).
+            // Releases beyond the newest MAX_RELEASES are deleted right away.
+            for (let i = 1; i < list.length; i++) {
+              const replacedAt = list[i - 1].at;
+              const tooMany = i >= MAX_RELEASES, expired = Date.now() - replacedAt >= KEEP;
+              if (tooMany || expired) {
+                await github.rest.repos.deleteRelease({ owner, repo, release_id: list[i].id });
+                try { await github.rest.git.deleteRef({ owner, repo, ref: 'tags/' + list[i].tag }); } catch { /* tag already gone */ }
+                core.info(`${list[i].tag}: deleted (${tooMany ? 'more than ' + MAX_RELEASES + ' releases' : 'replaced on ' + new Date(replacedAt).toISOString().slice(0, 10)})`);
+              } else core.info(`${list[i].tag}: kept until ${new Date(replacedAt + KEEP).toISOString().slice(0, 10)}`);
+            }
